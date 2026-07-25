@@ -19,9 +19,11 @@ function isAllowed(ctx) {
   return ctx.from?.id === ALLOWED_USER_ID;
 }
 
-function getHtmlFiles() {
+const ALLOWED_EXTS = ['.html', '.md', '.pdf', '.txt'];
+
+function getFiles() {
   return fs.readdirSync(FILES_DIR)
-    .filter(f => f.endsWith('.html'))
+    .filter(f => ALLOWED_EXTS.includes(path.extname(f).toLowerCase()))
     .map(f => {
       const stat = fs.statSync(path.join(FILES_DIR, f));
       return { name: f, mtime: stat.mtime };
@@ -33,7 +35,7 @@ bot.start((ctx) => {
   if (!isAllowed(ctx)) return ctx.reply('Access denied.');
   ctx.reply(
     'Deal File Bot ready.\n\n' +
-    '/list — show available HTML files\n' +
+    '/list — show available files (.html .md .pdf .txt)\n' +
     '/latest — send the most recent file\n' +
     '/get <filename> — send a specific file\n' +
     '/id — show your Telegram user ID'
@@ -46,19 +48,19 @@ bot.command('id', (ctx) => {
 
 bot.command('list', (ctx) => {
   if (!isAllowed(ctx)) return ctx.reply('Access denied.');
-  const files = getHtmlFiles();
+  const files = getFiles();
   if (files.length === 0) {
-    return ctx.reply(`No HTML files found in: ${FILES_DIR}`);
+    return ctx.reply(`No files found in: ${FILES_DIR}`);
   }
   const lines = files.map((f, i) => `${i + 1}. ${f.name}\n   Modified: ${f.mtime.toLocaleString()}`);
-  ctx.reply(`HTML files in ${FILES_DIR}:\n\n${lines.join('\n\n')}`);
+  ctx.reply(`Files in ${FILES_DIR}:\n\n${lines.join('\n\n')}`);
 });
 
 bot.command('latest', async (ctx) => {
   if (!isAllowed(ctx)) return ctx.reply('Access denied.');
-  const files = getHtmlFiles();
+  const files = getFiles();
   if (files.length === 0) {
-    return ctx.reply(`No HTML files found in: ${FILES_DIR}`);
+    return ctx.reply(`No files found in: ${FILES_DIR}`);
   }
   const latest = files[0];
   const filePath = path.join(FILES_DIR, latest.name);
@@ -74,8 +76,8 @@ bot.command('get', async (ctx) => {
 
   // Prevent directory traversal
   const filename = path.basename(args);
-  if (!filename.endsWith('.html')) {
-    return ctx.reply('Only .html files are supported.');
+  if (!ALLOWED_EXTS.includes(path.extname(filename).toLowerCase())) {
+    return ctx.reply(`Supported types: ${ALLOWED_EXTS.join(', ')}`);
   }
 
   const filePath = path.join(FILES_DIR, filename);
